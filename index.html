@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>問題咖啡館</title>
+<title>某間咖啡館</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
 
 <style>
@@ -1462,7 +1462,7 @@ function downloadReceipt() {
     y += 28;
     ctx.fillStyle = "#3d2b1f";
     ctx.font = `600 22px ${fontFamily}`;
-    ctx.fillText("問 題 咖 啡 館", totalW / 2, y);
+    ctx.fillText("某 間 咖 啡 館", totalW / 2, y);
 
     y += 18;
     ctx.fillStyle = "#8c7059";
@@ -1560,7 +1560,7 @@ function downloadReceipt() {
     ctx.fillText("THANK YOU FOR VISITING.", totalW / 2, y);
 
     const link = document.createElement("a");
-    link.download = `問題咖啡館_專屬收據_${orderNo}.png`;
+    link.download = `某間咖啡館_專屬收據_${orderNo}.png`;
     link.href = canvas.toDataURL("image/png");
     link.click();
 }
