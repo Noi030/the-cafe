@@ -1,0 +1,1637 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>問題咖啡館</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+* { box-sizing: border-box; }
+
+:root {
+    --paper-grain: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.065'/%3E%3C/svg%3E");
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    padding: 25px 15px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(ellipse at center, #554033, #241b16 75%);
+    color: #eee4d3;
+    font-family: "Noto Serif TC", serif;
+    overflow-x: hidden;
+}
+
+button, textarea { font-family: inherit; }
+button { cursor: pointer; }
+
+/* 開場與結尾 */
+
+.screen {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    background: #241b16;
+    padding: 25px;
+    transition: opacity .8s ease;
+}
+
+.screen.hidden {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.screen h1 {
+    font-size: clamp(26px, 5vw, 38px);
+    letter-spacing: 7px;
+    font-weight: 500;
+}
+
+.screen p {
+    color: #c7b49d;
+    font-size: 14px;
+    letter-spacing: 2px;
+    line-height: 2.2;
+}
+
+.main-button {
+    margin-top: 25px;
+    padding: 11px 30px;
+    border: 1px solid #a58b72;
+    background: transparent;
+    color: #eee4d3;
+    letter-spacing: 3px;
+    font-size: 13px;
+    transition: .3s;
+}
+
+.main-button:hover {
+    background: #eee4d3;
+    color: #493326;
+}
+
+/* 書本舞台 */
+
+.stage {
+    width: min(850px, 96vw);
+    display: none;
+}
+
+.stage.visible { display: block; }
+
+.book {
+    position: relative;
+    width: 100%;
+    height: 560px;
+    perspective: 1800px;
+    transform-style: preserve-3d;
+    box-shadow: 0 20px 55px #0008;
+    transition: transform 1.5s cubic-bezier(.65, 0, .25, 1), box-shadow .8s ease;
+}
+
+/* 封面合上時：左移 25% 讓封面置中 */
+.book.closed {
+    transform: translateX(-25%);
+    box-shadow: none;
+}
+
+/* 翻到背面問題頁時：右移 25% 讓問題頁置中 */
+.book.on-back {
+    transform: translateX(25%);
+    box-shadow: none;
+}
+
+.book-base {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    background: #d5c3aa;
+    border-radius: 4px;
+    transition: opacity .45s ease;
+}
+
+.book.closed .book-base,
+.book.on-back .book-base {
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* 內頁共用排版 */
+
+.page-content h2 {
+    font-size: 23px;
+    letter-spacing: 5px;
+    text-align: center;
+    margin: 0 0 5px;
+}
+
+.paper-subtitle {
+    color: #8c7059;
+    text-align: center;
+    font-size: 10px;
+    letter-spacing: 3px;
+}
+
+.page-heading {
+    border-bottom: 1px solid #b9a58e;
+    padding-bottom: 13px;
+    margin-bottom: 18px;
+}
+
+.menu-section { margin-bottom: 18px; }
+
+.menu-section h3 {
+    font-size: 14px;
+    letter-spacing: 2px;
+    border-bottom: 1px solid #c8b69e;
+    padding-bottom: 6px;
+    margin: 0 0 8px;
+}
+
+/* 可點擊的餐點項目 */
+
+.menu-item {
+    position: relative;
+    margin-bottom: 6px;
+    padding: 5px 8px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background-color .25s ease;
+    user-select: none;
+}
+
+.menu-item:hover {
+    background-color: rgba(156, 128, 98, 0.12);
+}
+
+.menu-item .name {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.menu-item .name > span:first-child {
+    position: relative;
+    display: inline-block;
+    z-index: 1;
+}
+
+.menu-item.selected .name {
+    color: #8f2d22;
+}
+
+.menu-item .description {
+    margin-top: 2px;
+    color: #8c7059;
+    font-size: 10px;
+    line-height: 1.6;
+}
+
+/* 手繪感紅筆圈選 */
+
+.red-circle {
+    position: absolute;
+    inset: -5px -11px;
+    width: calc(100% + 22px);
+    height: calc(100% + 10px);
+    pointer-events: none;
+    overflow: visible;
+}
+
+.red-circle path {
+    fill: none;
+    stroke: #b03a2e;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+    stroke-dasharray: 320;
+    stroke-dashoffset: 320;
+    transition: stroke-dashoffset .55s cubic-bezier(.4, 0, .2, 1);
+}
+
+.menu-item.selected .red-circle path {
+    stroke-dashoffset: 0;
+}
+
+/* 封面（內側直接承載左頁菜單，消除翻頁白頁閃現） */
+
+.cover-leaf {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 50%;
+    height: 100%;
+    transform-origin: left center;
+    transform-style: preserve-3d;
+    transition: transform 1.35s cubic-bezier(.65, 0, .25, 1);
+    z-index: 10;
+}
+
+.cover-leaf.opened {
+    transform: rotateY(-180deg);
+}
+
+.cover-front,
+.cover-inside {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    overflow: hidden;
+}
+
+.cover-front {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    color: #eee4d3;
+    background: linear-gradient(135deg, #594332, #38271e 75%);
+    border: 2px solid #9c8062;
+    outline: 1px solid #9c8062;
+    outline-offset: -12px;
+    border-radius: 5px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+}
+
+.cover-leaf.opened .cover-front {
+    pointer-events: none;
+}
+
+.cover-front::before {
+    content: "✦";
+    color: #c9a77f;
+    font-size: 23px;
+    margin-bottom: 25px;
+}
+
+.cover-front h1 {
+    font-size: clamp(20px, 3vw, 32px);
+    letter-spacing: 6px;
+    font-weight: 500;
+    margin: 0 0 12px;
+}
+
+.cover-front .english {
+    color: #c9ad8e;
+    font-size: 9px;
+    letter-spacing: 3px;
+}
+
+.cover-line {
+    width: 65px;
+    height: 1px;
+    background: #a58b72;
+    margin: 27px 0;
+}
+
+.cover-front .welcome-text {
+    color: #d8c7b3;
+    font-size: 12px;
+    letter-spacing: 2px;
+}
+
+.cover-front button {
+    margin-top: 30px;
+    padding: 10px 22px;
+    background: transparent;
+    border: 1px solid #c9ad8e;
+    color: #eee4d3;
+    letter-spacing: 2px;
+    font-size: 11px;
+    transition: .3s;
+}
+
+.cover-front button:hover {
+    background: #eee4d3;
+    color: #493326;
+}
+
+/* 封面內頁 = 左頁：早餐與三明治（含紙張微粒感） */
+
+.cover-inside {
+    transform: rotateY(180deg);
+    background-color: #eee4d3;
+    background-image: var(--paper-grain);
+    color: #493326;
+    border: 1px solid #c8b69e;
+    border-radius: 5px 0 0 5px;
+    padding: 30px 32px;
+    box-shadow: inset -14px 0 24px -14px rgba(56, 39, 30, 0.25), inset 0 0 22px #9c80621a;
+}
+
+/* 右頁翻頁紙：正面餐點、背面問題 */
+
+.right-leaf {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 50%;
+    height: 100%;
+    transform-origin: left center;
+    transform-style: preserve-3d;
+    transition: transform 1.65s cubic-bezier(.65, 0, .25, 1);
+    z-index: 5;
+    visibility: hidden;
+}
+
+.right-leaf.turn {
+    transform: rotateY(-180deg);
+}
+
+.leaf-front,
+.leaf-back {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+}
+
+/* 翻頁正面：餐點（含紙張微粒感） */
+
+.leaf-front {
+    overflow: hidden;
+    background-color: #eee4d3;
+    background-image: var(--paper-grain);
+    color: #493326;
+    border: 1px solid #c8b69e;
+    border-radius: 0 5px 5px 0;
+    padding: 30px 32px;
+    box-shadow: inset 14px 0 24px -14px rgba(56, 39, 30, 0.25), inset 0 0 22px #9c80621a;
+}
+
+.right-leaf.turn .leaf-front {
+    pointer-events: none;
+}
+
+/* 翻頁背面：問題（含紙張微粒感、長文時可柔和捲動） */
+
+.leaf-back {
+    transform: rotateY(180deg);
+    overflow-y: auto;
+    background-color: #eee4d3;
+    background-image: var(--paper-grain);
+    color: #493326;
+    border: 1px solid #c8b69e;
+    border-radius: 5px;
+    padding: 35px 38px 32px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), inset 0 0 22px #9c80621a;
+    scrollbar-width: thin;
+    scrollbar-color: #c8b69e transparent;
+}
+
+.leaf-back::-webkit-scrollbar {
+    width: 5px;
+}
+
+.leaf-back::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.leaf-back::-webkit-scrollbar-thumb {
+    background: #c8b69e;
+    border-radius: 3px;
+}
+
+/* 菜單外的導覽與點餐狀態 */
+
+.navigation {
+    min-height: 82px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding-top: 14px;
+    gap: 10px;
+}
+
+.order-status {
+    font-size: 12px;
+    letter-spacing: 1.5px;
+    line-height: 1.7;
+    color: #d6c3ab;
+    min-height: 18px;
+    max-width: 92%;
+    text-align: center;
+    transition: opacity .3s;
+}
+
+.nav-buttons {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    justify-content: center;
+}
+
+.page-button {
+    padding: 10px 25px;
+    background: transparent;
+    border: 1px solid #a58b72;
+    color: #eee4d3;
+    font-size: 12px;
+    letter-spacing: 3px;
+    transition: .3s;
+}
+
+.page-button:hover {
+    background: #eee4d3;
+    color: #493326;
+}
+
+.page-button:disabled {
+    opacity: .4;
+    cursor: default;
+}
+
+/* 問題內容與自動延展輸入框 */
+
+.questions {
+    margin: 26px auto 0;
+    max-width: 100%;
+}
+
+.question { margin-bottom: 24px; }
+
+.question label {
+    display: block;
+    font-size: 14px;
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+}
+
+.answer {
+    display: block;
+    width: 100%;
+    min-height: 36px;
+    height: 36px;
+    padding: 6px 3px;
+    resize: none;
+    overflow: hidden;
+    border: none;
+    border-bottom: 1px solid #b9a58e;
+    background: transparent;
+    color: #493326;
+    font-size: 13px;
+    line-height: 1.65;
+    outline: none;
+    transition: border-color .25s ease;
+}
+
+.answer:focus { border-bottom-color: #654b38; }
+
+.answer::placeholder {
+    color: #b5a18b;
+    font-size: 10px;
+}
+
+/* 你 → 我 */
+
+.word {
+    display: inline-grid;
+    position: relative;
+    vertical-align: baseline;
+}
+
+.word-original,
+.word-new {
+    grid-area: 1 / 1;
+    transition: opacity 1.4s ease;
+}
+
+.word-original { opacity: 1; }
+.word-new { opacity: 0; }
+
+.word.changed .word-original { opacity: .25; }
+.word.changed .word-new { opacity: 1; }
+
+.word.finished .word-original { opacity: 0; }
+
+/* 送出暗場 */
+
+#fade {
+    position: fixed;
+    inset: 0;
+    background: #17110e;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 40;
+    transition: opacity 1s ease;
+}
+
+#fade.active { opacity: 1; }
+
+/* 結尾與專屬收據 */
+
+#ending {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 1s ease;
+    overflow-y: auto;
+    justify-content: flex-start;
+    padding: 40px 18px 50px;
+}
+
+#ending.show {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.ending-intro {
+    margin-bottom: 22px;
+}
+
+.ending-intro h1 {
+    font-size: clamp(20px, 4vw, 28px);
+    letter-spacing: 5px;
+    margin: 0 0 8px;
+}
+
+.ending-intro p {
+    margin: 0;
+    font-size: 13px;
+    color: #c7b49d;
+}
+
+.receipt-wrapper {
+    width: min(390px, 92vw);
+    position: relative;
+    filter: drop-shadow(0 18px 36px rgba(0, 0, 0, 0.55));
+}
+
+.receipt {
+    background-color: #f5eee0;
+    background-image: var(--paper-grain);
+    color: #3d2b1f;
+    padding: 30px 26px 28px;
+    text-align: left;
+    position: relative;
+}
+
+/* 收據上下鋸齒紙邊 */
+.receipt::before,
+.receipt::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    width: 100%;
+    height: 10px;
+    background-size: 16px 10px;
+    background-repeat: repeat-x;
+}
+
+.receipt::before {
+    top: -10px;
+    background-image: linear-gradient(135deg, transparent 33.33%, #f5eee0 33.33%, #f5eee0 66.66%, transparent 66.66%),
+                      linear-gradient(225deg, transparent 33.33%, #f5eee0 33.33%, #f5eee0 66.66%, transparent 66.66%);
+}
+
+.receipt::after {
+    bottom: -10px;
+    background-image: linear-gradient(315deg, transparent 33.33%, #f5eee0 33.33%, #f5eee0 66.66%, transparent 66.66%),
+                      linear-gradient(45deg, transparent 33.33%, #f5eee0 33.33%, #f5eee0 66.66%, transparent 66.66%);
+}
+
+.receipt-header {
+    text-align: center;
+    padding-bottom: 14px;
+    border-bottom: 1px dashed #b9a58e;
+}
+
+.receipt-header .star {
+    color: #b03a2e;
+    font-size: 14px;
+    margin-bottom: 4px;
+}
+
+.receipt-header h2 {
+    margin: 0;
+    font-size: 20px;
+    letter-spacing: 5px;
+    font-weight: 600;
+}
+
+.receipt-header .sub {
+    font-size: 9px;
+    letter-spacing: 3px;
+    color: #8c7059;
+    margin-top: 3px;
+}
+
+.receipt-meta {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: #7d634d;
+    padding: 10px 0;
+    border-bottom: 1px dashed #b9a58e;
+}
+
+.receipt-section-title {
+    font-size: 10px;
+    letter-spacing: 2.5px;
+    color: #8c7059;
+    margin: 14px 0 8px;
+}
+
+.receipt-items {
+    padding-bottom: 12px;
+    border-bottom: 1px dashed #b9a58e;
+}
+
+.receipt-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    margin-bottom: 6px;
+}
+
+.receipt-total {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    font-weight: 700;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid #d5c5b0;
+}
+
+.receipt-qa {
+    padding-bottom: 12px;
+    border-bottom: 1px dashed #b9a58e;
+}
+
+.receipt-qa-item {
+    margin-bottom: 12px;
+}
+
+.receipt-qa-item:last-child {
+    margin-bottom: 4px;
+}
+
+.receipt-q {
+    font-size: 11px;
+    color: #8c7059;
+    margin-bottom: 4px;
+}
+
+.receipt-a {
+    font-size: 13px;
+    line-height: 1.7;
+    color: #3d2b1f;
+    white-space: pre-wrap;
+    word-break: break-word;
+    padding-left: 8px;
+    border-left: 2px solid #d5c5b0;
+}
+
+.receipt-a.empty {
+    color: #a69079;
+    font-style: italic;
+}
+
+.receipt-footer {
+    text-align: center;
+    padding-top: 14px;
+    font-size: 11px;
+    color: #7d634d;
+    line-height: 1.9;
+    letter-spacing: 1.5px;
+}
+
+.ending-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    justify-content: center;
+    margin-top: 28px;
+}
+
+.ending-actions .main-button {
+    margin-top: 0;
+}
+
+.main-button.primary {
+    background: #eee4d3;
+    color: #493326;
+    border-color: #eee4d3;
+}
+
+.main-button.primary:hover {
+    background: #d8c6ae;
+    border-color: #d8c6ae;
+}
+
+/* 手機版 */
+
+@media (max-width: 600px) {
+    body { padding: 12px 8px; }
+
+    .book { height: 620px; }
+
+    .cover-inside,
+    .leaf-front,
+    .leaf-back {
+        padding: 22px 14px;
+    }
+
+    .menu-item {
+        padding: 4px 6px;
+    }
+
+    .red-circle {
+        inset: -4px -8px;
+        width: calc(100% + 16px);
+        height: calc(100% + 8px);
+    }
+
+    .menu-section h3 { font-size: 11px; }
+    .menu-item .name { font-size: 10px; }
+    .menu-item .description { font-size: 8.5px; }
+    .page-content h2 { font-size: 17px; }
+    .question label { font-size: 11px; }
+    .question { margin-bottom: 22px; }
+
+    .cover-front h1 {
+        font-size: 20px;
+        letter-spacing: 3px;
+    }
+}
+
+@media (max-height: 720px) and (min-width: 601px) {
+    .book { height: 520px; }
+
+    .cover-inside,
+    .leaf-front,
+    .leaf-back {
+        padding-top: 22px;
+        padding-bottom: 20px;
+    }
+
+    .menu-section { margin-bottom: 12px; }
+    .question { margin-bottom: 16px; }
+}
+</style>
+</head>
+
+<body>
+
+<!-- 開場 -->
+<div class="screen" id="welcome">
+    
+    <button class="main-button" onclick="enterCafe()">
+        推開咖啡館的門
+    </button>
+</div>
+
+<!-- 菜單 -->
+<div class="stage" id="stage">
+
+    <div class="book closed" id="book">
+
+        <div class="book-base"></div>
+
+        <!-- 右側翻頁紙 -->
+        <div class="right-leaf" id="rightLeaf">
+
+            <!-- 正面：開胃菜、沙拉、主食 -->
+            <div class="leaf-front page-content">
+
+                <div class="page-heading">
+                    <h2>MENU</h2>
+                    <div class="paper-subtitle">其他餐點 · 點擊即可圈選</div>
+                </div>
+
+                <section class="menu-section">
+                    <h3>開胃菜 APPETIZERS</h3>
+
+                    <div class="menu-item" data-name="香脆薯條" data-price="90" onclick="toggleMenuItem(this)">
+                        <div class="name"><span>香脆薯條</span><span>$90</span></div>
+                        <div class="description">外酥內軟，撒上少許海鹽。</div>
+                    </div>
+
+                    <div class="menu-item" data-name="香煎蘑菇" data-price="120" onclick="toggleMenuItem(this)">
+                        <div class="name"><span>香煎蘑菇</span><span>$120</span></div>
+                        <div class="description">以奶油與香草細火拌炒。</div>
+                    </div>
+                </section>
+
+                <section class="menu-section">
+                    <h3>沙拉 SALADS</h3>
+
+                    <div class="menu-item" data-name="田園沙拉" data-price="140" onclick="toggleMenuItem(this)">
+                        <div class="name"><span>田園沙拉</span><span>$140</span></div>
+                        <div class="description">新鮮蔬菜與清爽油醋醬。</div>
+                    </div>
+
+                    <div class="menu-item" data-name="凱薩沙拉" data-price="160" onclick="toggleMenuItem(this)">
+                        <div class="name"><span>凱薩沙拉</span><span>$160</span></div>
+                        <div class="description">生菜、麵包丁與濃郁凱薩醬。</div>
+                    </div>
+                </section>
+
+                <section class="menu-section">
+                    <h3>主食 MAIN COURSE</h3>
+
+                    <div class="menu-item" data-name="奶油蘑菇義大利麵" data-price="220" onclick="toggleMenuItem(this)">
+                        <div class="name"><span>奶油蘑菇義大利麵</span><span>$220</span></div>
+                        <div class="description">濃郁奶油醬汁與新鮮蘑菇。</div>
+                    </div>
+
+                    <div class="menu-item" data-name="香煎雞腿排" data-price="260" onclick="toggleMenuItem(this)">
+                        <div class="name"><span>香煎雞腿排</span><span>$260</span></div>
+                        <div class="description">香煎雞腿搭配季節蔬菜。</div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- 背面：問題 -->
+            <div class="leaf-back page-content">
+
+                <div class="page-heading">
+                    <h2>A FEW QUESTIONS</h2>
+                    <div class="paper-subtitle">
+                        在餐點送來之前，請回答我們幾個問題。
+                    </div>
+                </div>
+
+                <div class="questions">
+
+                    <div class="question">
+                        <label>
+                            1.
+                            <span class="word" id="word1">
+                                <span class="word-original">你</span>
+                                <span class="word-new">我</span>
+                            </span>
+                            為什麼在這裡？
+                        </label>
+                        <textarea class="answer" id="answer1" rows="1"
+                            placeholder="在這裡寫下你的答案..."
+                            oninput="handleAnswerInput(1, this)"
+                            onblur="triggerWordTransform(1)"></textarea>
+                    </div>
+
+                    <div class="question">
+                        <label>
+                            2.
+                            <span class="word" id="word2">
+                                <span class="word-original">你</span>
+                                <span class="word-new">我</span>
+                            </span>
+                            害怕死亡嗎？
+                        </label>
+                        <textarea class="answer" id="answer2" rows="1"
+                            placeholder="在這裡寫下你的答案..."
+                            oninput="handleAnswerInput(2, this)"
+                            onblur="triggerWordTransform(2)"></textarea>
+                    </div>
+
+                    <div class="question">
+                        <label>
+                            3.
+                            <span class="word" id="word3">
+                                <span class="word-original">你</span>
+                                <span class="word-new">我</span>
+                            </span>
+                            感到滿足嗎？
+                        </label>
+                        <textarea class="answer" id="answer3" rows="1"
+                            placeholder="在這裡寫下你的答案..."
+                            oninput="handleAnswerInput(3, this)"
+                            onblur="triggerWordTransform(3)"></textarea>
+                    </div>
+
+                </div>
+
+                <div style="margin-top:22px;text-align:center;">
+                    <button class="page-button"
+                        style="color:#654b38;border-color:#8c7059;"
+                        onclick="submitOrder()">
+                        送出回答
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 封面（正面封面 ＋ 內頁即左頁早餐與三明治） -->
+        <div class="cover-leaf" id="coverLeaf">
+            <div class="cover-front">
+                <h1>某間咖啡館</h1>
+                <div class="english">THE QUESTION CAFE</div>
+                <div class="cover-line"></div>
+                <div class="welcome-text">歡迎來到某間咖啡館</div>
+                <button onclick="openMenu()">打開菜單</button>
+            </div>
+
+            <!-- 左頁：早餐與三明治 -->
+            <div class="cover-inside page-content">
+                <div class="page-heading">
+                    <h2>BREAKFAST</h2>
+                    <div class="paper-subtitle">早餐與三明治 · 點擊即可圈選</div>
+                </div>
+
+                <section class="menu-section">
+                    <h3>早餐 BREAKFAST</h3>
+
+                    <div class="menu-item" data-name="早餐拼盤" data-price="220" onclick="toggleMenuItem(this)">
+                        <div class="name"><span>早餐拼盤</span><span>$220</span></div>
+                        <div class="description">煎蛋、香腸、吐司與新鮮沙拉。</div>
+                    </div>
+
+                    <div class="menu-item" data-name="法式吐司" data-price="150" onclick="toggleMenuItem(this)">
+                        <div class="name"><span>法式吐司</span><span>$150</span></div>
+                        <div class="description">淋上蜂蜜，搭配當季水果。</div>
+                    </div>
+
+                    <div class="menu-item" data-name="奶油鬆餅" data-price="160" onclick="toggleMenuItem(this)">
+                        <div class="name"><span>奶油鬆餅</span><span>$160</span></div>
+                        <div class="description">柔軟鬆餅與微甜奶油。</div>
+                    </div>
+
+                    <div class="menu-item" data-name="歐姆蛋" data-price="130" onclick="toggleMenuItem(this)">
+                        <div class="name"><span>歐姆蛋</span><span>$130</span></div>
+                        <div class="description">滑嫩蛋皮包裹起司與蔬菜。</div>
+                    </div>
+                </section>
+
+                <section class="menu-section">
+                    <h3>三明治 SANDWICHES</h3>
+
+                    <div class="menu-item" data-name="火腿起司三明治" data-price="130" onclick="toggleMenuItem(this)">
+                        <div class="name"><span>火腿起司三明治</span><span>$130</span></div>
+                        <div class="description">烤得酥脆的吐司與融化起司。</div>
+                    </div>
+
+                    <div class="menu-item" data-name="雞肉三明治" data-price="160" onclick="toggleMenuItem(this)">
+                        <div class="name"><span>雞肉三明治</span><span>$160</span></div>
+                        <div class="description">香煎雞肉、生菜與特製醬汁。</div>
+                    </div>
+                </section>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- 菜單外的翻頁按鈕與點餐提示 -->
+    <div class="navigation">
+        <div class="order-status" id="orderStatus"></div>
+        <div class="nav-buttons">
+            <button class="page-button" id="nextButton"
+                onclick="flipToQuestions()" style="display:none;">
+                翻到背面 →
+            </button>
+            <button class="page-button" id="backButton"
+                onclick="flipBackToMenu()" style="display:none;">
+                ← 回到菜單
+            </button>
+        </div>
+    </div>
+
+</div>
+
+<div id="fade"></div>
+
+<!-- 結尾：今日點單 / 靈魂收據 -->
+<div class="screen hidden" id="ending">
+    <div class="ending-intro">
+        <h1>訂單已完成。</h1>
+        <p>這是屬於你此刻的點單，餐點即將為你送上。</p>
+    </div>
+
+    <div class="receipt-wrapper">
+        <div class="receipt" id="receiptCard">
+            <div class="receipt-header">
+                <div class="star">✦</div>
+                <h2>問題咖啡館</h2>
+                <div class="sub">THE QUESTION CAFE · RECEIPT</div>
+            </div>
+
+            <div class="receipt-meta">
+                <span id="receiptDate"></span>
+                <span id="receiptNo"></span>
+            </div>
+
+            <div class="receipt-section-title">ORDER · 今日點單</div>
+            <div class="receipt-items" id="receiptItems"></div>
+
+            <div class="receipt-section-title">ANSWERS · 留下的回答</div>
+            <div class="receipt-qa" id="receiptQA"></div>
+
+            <div class="receipt-footer">
+                感謝您的造訪與誠實。<br>
+                願這份餐點溫暖此刻的你。<br>
+                <span style="font-size:9px;letter-spacing:2.5px;">THANK YOU FOR VISITING.</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="ending-actions">
+        <button class="main-button primary" onclick="downloadReceipt()">存成圖片</button>
+        <button class="main-button" onclick="restart()">再次造訪</button>
+    </div>
+</div>
+
+<script>
+const welcome = document.getElementById("welcome");
+const stage = document.getElementById("stage");
+const book = document.getElementById("book");
+const coverLeaf = document.getElementById("coverLeaf");
+const rightLeaf = document.getElementById("rightLeaf");
+const nextButton = document.getElementById("nextButton");
+const backButton = document.getElementById("backButton");
+const orderStatus = document.getElementById("orderStatus");
+const fade = document.getElementById("fade");
+const ending = document.getElementById("ending");
+
+let selectedItems = [];
+let lastReceiptData = null;
+
+let turning = false;
+let submitted = false;
+let delayTimers = {};
+let wordTimers = {};
+
+/* 自動為每道菜名加上手繪紅筆圈選 SVG */
+document.querySelectorAll(".menu-item .name > span:first-child").forEach(span => {
+    span.insertAdjacentHTML(
+        "beforeend",
+        `<svg class="red-circle" viewBox="0 0 120 40" preserveAspectRatio="none">
+            <path d="M18,9 C48,2 108,4 114,19 C119,34 64,39 14,33 C2,28 4,11 32,7" />
+        </svg>`
+    );
+});
+
+/* 進入咖啡館 */
+
+function enterCafe() {
+    welcome.classList.add("hidden");
+
+    setTimeout(() => {
+        welcome.style.display = "none";
+        stage.classList.add("visible");
+    }, 800);
+}
+
+/* 打開封面 */
+
+function openMenu() {
+    if (turning) return;
+
+    turning = true;
+    book.classList.remove("closed");
+    rightLeaf.style.visibility = "visible";
+    coverLeaf.classList.add("opened");
+
+    setTimeout(() => {
+        coverLeaf.style.zIndex = "2";
+
+        nextButton.style.display = "inline-block";
+        nextButton.disabled = false;
+        nextButton.style.opacity = "1";
+        updateOrderStatus();
+
+        turning = false;
+    }, 1350);
+}
+
+/* 點擊菜單圈選（無數量上限） */
+
+function toggleMenuItem(el) {
+    if (turning || submitted) return;
+
+    const name = el.dataset.name;
+    const price = Number(el.dataset.price);
+    const index = selectedItems.findIndex(item => item.name === name);
+
+    if (index > -1) {
+        selectedItems.splice(index, 1);
+        el.classList.remove("selected");
+    } else {
+        selectedItems.push({ name, price });
+        el.classList.add("selected");
+    }
+
+    updateOrderStatus();
+}
+
+function updateOrderStatus() {
+    if (selectedItems.length === 0) {
+        orderStatus.textContent = "點擊餐點即可圈選點餐";
+    } else {
+        const names = selectedItems.map(i => i.name).join("、");
+        orderStatus.textContent = `已點（${selectedItems.length} 道）：${names}`;
+    }
+}
+
+/* 翻到菜單背面（問題頁置中） */
+
+function flipToQuestions() {
+    if (turning || submitted) return;
+
+    turning = true;
+    nextButton.disabled = true;
+    nextButton.style.opacity = "0";
+    orderStatus.style.opacity = "0";
+
+    book.classList.add("on-back");
+    rightLeaf.classList.add("turn");
+
+    setTimeout(() => {
+        coverLeaf.style.visibility = "hidden";
+        nextButton.style.display = "none";
+
+        backButton.style.display = "inline-block";
+        backButton.disabled = false;
+        backButton.style.opacity = "1";
+
+        turning = false;
+    }, 1700);
+}
+
+/* 從背面翻回菜單 */
+
+function flipBackToMenu() {
+    if (turning || submitted) return;
+
+    turning = true;
+    backButton.disabled = true;
+    backButton.style.opacity = "0";
+
+    coverLeaf.style.visibility = "visible";
+    book.classList.remove("on-back");
+    rightLeaf.classList.remove("turn");
+
+    setTimeout(() => {
+        backButton.style.display = "none";
+
+        nextButton.style.display = "inline-block";
+        nextButton.disabled = false;
+        nextButton.style.opacity = "1";
+        orderStatus.style.opacity = "1";
+        updateOrderStatus();
+
+        turning = false;
+    }, 1700);
+}
+
+/* 輸入框自動長高 ＋ 停筆 1.5 秒後觸發「你 → 我」 */
+
+function autoResize(el) {
+    el.style.height = "auto";
+    el.style.height = Math.max(36, el.scrollHeight) + "px";
+}
+
+function handleAnswerInput(number, el) {
+    autoResize(el);
+
+    const word = document.getElementById("word" + number);
+    if (word.classList.contains("changed")) return;
+
+    clearTimeout(delayTimers[number]);
+
+    if (el.value.trim() !== "") {
+        delayTimers[number] = setTimeout(() => {
+            triggerWordTransform(number);
+        }, 1500);
+    }
+}
+
+function triggerWordTransform(number) {
+    const answer = document.getElementById("answer" + number);
+    const word = document.getElementById("word" + number);
+
+    clearTimeout(delayTimers[number]);
+
+    if (
+        answer.value.trim() !== "" &&
+        !word.classList.contains("changed")
+    ) {
+        word.classList.add("changed");
+
+        wordTimers[number] = setTimeout(() => {
+            word.classList.add("finished");
+        }, 1400);
+    }
+}
+
+/* 格式化日期 */
+
+function formatDate(d) {
+    const pad = n => String(n).padStart(2, "0");
+    return `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/* 建立專屬收據內容 */
+
+function buildReceipt() {
+    const now = new Date();
+    const dateStr = formatDate(now);
+    const orderNo = "NO." + String(Math.floor(100 + Math.random() * 900));
+
+    const items = selectedItems.length > 0
+        ? [...selectedItems]
+        : [{ name: "思考的時間（白開水）", price: 0 }];
+
+    const total = items.reduce((sum, item) => sum + item.price, 0);
+
+    const questions = [
+        { q: "1. 我為什麼在這裡？", a: document.getElementById("answer1").value.trim() },
+        { q: "2. 我害怕死亡嗎？", a: document.getElementById("answer2").value.trim() },
+        { q: "3. 我感到滿足嗎？", a: document.getElementById("answer3").value.trim() }
+    ];
+
+    lastReceiptData = { dateStr, orderNo, items, total, questions };
+
+    document.getElementById("receiptDate").textContent = dateStr;
+    document.getElementById("receiptNo").textContent = orderNo;
+
+    const itemsEl = document.getElementById("receiptItems");
+    itemsEl.innerHTML = "";
+    items.forEach(item => {
+        const row = document.createElement("div");
+        row.className = "receipt-row";
+        row.innerHTML = `<span>${item.name}</span><span>$${item.price}</span>`;
+        itemsEl.appendChild(row);
+    });
+
+    const totalRow = document.createElement("div");
+    totalRow.className = "receipt-total";
+    totalRow.innerHTML = `<span>TOTAL</span><span>$${total}</span>`;
+    itemsEl.appendChild(totalRow);
+
+    const qaEl = document.getElementById("receiptQA");
+    qaEl.innerHTML = "";
+    questions.forEach(item => {
+        const block = document.createElement("div");
+        block.className = "receipt-qa-item";
+
+        const qDiv = document.createElement("div");
+        qDiv.className = "receipt-q";
+        qDiv.textContent = item.q;
+
+        const aDiv = document.createElement("div");
+        aDiv.className = "receipt-a" + (item.a ? "" : " empty");
+        aDiv.textContent = item.a || "（留白）";
+
+        block.appendChild(qDiv);
+        block.appendChild(aDiv);
+        qaEl.appendChild(block);
+    });
+}
+
+/* 送出 */
+
+function submitOrder() {
+    if (submitted || turning) return;
+
+    submitted = true;
+    buildReceipt();
+
+    stage.style.transition = "opacity .7s ease";
+    stage.style.opacity = "0";
+
+    setTimeout(() => {
+        stage.style.display = "none";
+        fade.classList.add("active");
+
+        setTimeout(() => {
+            ending.style.display = "flex";
+            ending.scrollTop = 0;
+
+            requestAnimationFrame(() => {
+                ending.classList.remove("hidden");
+                ending.classList.add("show");
+            });
+
+            fade.classList.remove("active");
+        }, 1200);
+
+    }, 700);
+}
+
+/* Canvas 繪製高解析度收據（含紙張微粒感）並下載 PNG */
+
+function wrapText(ctx, text, maxWidth) {
+    const paragraphs = text.split("\n");
+    const lines = [];
+
+    paragraphs.forEach(para => {
+        if (para === "") {
+            lines.push("");
+            return;
+        }
+        let current = "";
+        for (const char of para) {
+            const test = current + char;
+            if (ctx.measureText(test).width > maxWidth && current !== "") {
+                lines.push(current);
+                current = char;
+            } else {
+                current = test;
+            }
+        }
+        if (current) lines.push(current);
+    });
+
+    return lines;
+}
+
+function downloadReceipt() {
+    if (!lastReceiptData) return;
+
+    const { dateStr, orderNo, items, total, questions } = lastReceiptData;
+    const scale = 2;
+    const outerPad = 36;
+    const cardW = 420;
+    const innerPad = 32;
+    const textW = cardW - innerPad * 2;
+    const fontFamily = '"Noto Serif TC", serif';
+
+    const measureCanvas = document.createElement("canvas");
+    const mCtx = measureCanvas.getContext("2d");
+    mCtx.font = `14px ${fontFamily}`;
+
+    const wrappedAnswers = questions.map(item =>
+        wrapText(mCtx, item.a || "（留白）", textW - 14)
+    );
+
+    let cardH = 148;
+    cardH += 30 + items.length * 26 + 38;
+    cardH += 34;
+    wrappedAnswers.forEach(lines => {
+        cardH += 22 + lines.length * 23 + 18;
+    });
+    cardH += 95;
+
+    const totalW = cardW + outerPad * 2;
+    const totalH = cardH + outerPad * 2;
+
+    const canvas = document.createElement("canvas");
+    canvas.width = totalW * scale;
+    canvas.height = totalH * scale;
+    const ctx = canvas.getContext("2d");
+    ctx.scale(scale, scale);
+
+    const bgGrad = ctx.createRadialGradient(totalW / 2, totalH / 2, 40, totalW / 2, totalH / 2, totalH * 0.75);
+    bgGrad.addColorStop(0, "#463429");
+    bgGrad.addColorStop(1, "#201712");
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, totalW, totalH);
+
+    const x0 = outerPad;
+    const y0 = outerPad;
+    const teeth = 26;
+    const toothW = cardW / teeth;
+    const toothH = 6;
+
+    function traceReceiptPath() {
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        for (let i = 0; i < teeth; i++) {
+            ctx.lineTo(x0 + (i + 0.5) * toothW, y0 - toothH);
+            ctx.lineTo(x0 + (i + 1) * toothW, y0);
+        }
+        ctx.lineTo(x0 + cardW, y0 + cardH);
+        for (let i = teeth; i > 0; i--) {
+            ctx.lineTo(x0 + (i - 0.5) * toothW, y0 + cardH + toothH);
+            ctx.lineTo(x0 + (i - 1) * toothW, y0 + cardH);
+        }
+        ctx.closePath();
+    }
+
+    ctx.save();
+    ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
+    ctx.shadowBlur = 26;
+    ctx.shadowOffsetY = 12;
+    traceReceiptPath();
+    ctx.fillStyle = "#f5eee0";
+    ctx.fill();
+    ctx.restore();
+
+    // 在收據紙張內疊加細微紙質噪點
+    ctx.save();
+    traceReceiptPath();
+    ctx.clip();
+    const grainCount = Math.floor((cardW * cardH) / 42);
+    for (let i = 0; i < grainCount; i++) {
+        const gx = x0 + Math.random() * cardW;
+        const gy = y0 - toothH + Math.random() * (cardH + toothH * 2);
+        ctx.fillStyle = Math.random() > 0.5
+            ? "rgba(92, 68, 48, 0.035)"
+            : "rgba(255, 252, 245, 0.05)";
+        ctx.fillRect(gx, gy, 1.2, 1.2);
+    }
+    ctx.restore();
+
+    function drawDashedLine(y) {
+        ctx.save();
+        ctx.strokeStyle = "#b9a58e";
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(x0 + innerPad, y);
+        ctx.lineTo(x0 + cardW - innerPad, y);
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    let y = y0 + 36;
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#b03a2e";
+    ctx.font = `15px ${fontFamily}`;
+    ctx.fillText("✦", totalW / 2, y);
+
+    y += 28;
+    ctx.fillStyle = "#3d2b1f";
+    ctx.font = `600 22px ${fontFamily}`;
+    ctx.fillText("問 題 咖 啡 館", totalW / 2, y);
+
+    y += 18;
+    ctx.fillStyle = "#8c7059";
+    ctx.font = `10px ${fontFamily}`;
+    ctx.fillText("THE QUESTION CAFE · RECEIPT", totalW / 2, y);
+
+    y += 18;
+    drawDashedLine(y);
+
+    y += 22;
+    ctx.fillStyle = "#7d634d";
+    ctx.font = `11px ${fontFamily}`;
+    ctx.textAlign = "left";
+    ctx.fillText(dateStr, x0 + innerPad, y);
+    ctx.textAlign = "right";
+    ctx.fillText(orderNo, x0 + cardW - innerPad, y);
+
+    y += 14;
+    drawDashedLine(y);
+
+    y += 24;
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#8c7059";
+    ctx.font = `10px ${fontFamily}`;
+    ctx.fillText("ORDER · 今日點單", x0 + innerPad, y);
+
+    y += 22;
+    ctx.fillStyle = "#3d2b1f";
+    ctx.font = `14px ${fontFamily}`;
+    items.forEach(item => {
+        ctx.textAlign = "left";
+        ctx.fillText(item.name, x0 + innerPad, y);
+        ctx.textAlign = "right";
+        ctx.fillText(`$${item.price}`, x0 + cardW - innerPad, y);
+        y += 26;
+    });
+
+    ctx.strokeStyle = "#d5c5b0";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x0 + innerPad, y - 10);
+    ctx.lineTo(x0 + cardW - innerPad, y - 10);
+    ctx.stroke();
+
+    y += 10;
+    ctx.font = `700 14px ${fontFamily}`;
+    ctx.textAlign = "left";
+    ctx.fillText("TOTAL", x0 + innerPad, y);
+    ctx.textAlign = "right";
+    ctx.fillText(`$${total}`, x0 + cardW - innerPad, y);
+
+    y += 18;
+    drawDashedLine(y);
+
+    y += 24;
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#8c7059";
+    ctx.font = `10px ${fontFamily}`;
+    ctx.fillText("ANSWERS · 留下的回答", x0 + innerPad, y);
+
+    y += 22;
+    questions.forEach((item, idx) => {
+        ctx.fillStyle = "#8c7059";
+        ctx.font = `12px ${fontFamily}`;
+        ctx.fillText(item.q, x0 + innerPad, y);
+        y += 20;
+
+        const lines = wrappedAnswers[idx];
+        const blockStartY = y - 12;
+
+        ctx.fillStyle = item.a ? "#3d2b1f" : "#a69079";
+        ctx.font = `14px ${fontFamily}`;
+        lines.forEach(line => {
+            ctx.fillText(line, x0 + innerPad + 12, y);
+            y += 23;
+        });
+
+        ctx.fillStyle = "#d5c5b0";
+        ctx.fillRect(x0 + innerPad, blockStartY, 2, lines.length * 23 - 6);
+
+        y += 12;
+    });
+
+    drawDashedLine(y);
+
+    y += 28;
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#7d634d";
+    ctx.font = `12px ${fontFamily}`;
+    ctx.fillText("感謝您的造訪與誠實。", totalW / 2, y);
+    y += 22;
+    ctx.fillText("願這份餐點溫暖此刻的你。", totalW / 2, y);
+    y += 22;
+    ctx.font = `10px ${fontFamily}`;
+    ctx.fillText("THANK YOU FOR VISITING.", totalW / 2, y);
+
+    const link = document.createElement("a");
+    link.download = `問題咖啡館_專屬收據_${orderNo}.png`;
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+}
+
+/* 重新開始 */
+
+function restart() {
+    ending.classList.remove("show");
+    ending.classList.add("hidden");
+
+    setTimeout(() => {
+        ending.style.display = "none";
+
+        stage.style.display = "block";
+        stage.classList.remove("visible");
+        stage.style.opacity = "1";
+
+        book.classList.remove("on-back");
+        book.classList.add("closed");
+
+        coverLeaf.classList.remove("opened");
+        coverLeaf.style.visibility = "visible";
+        coverLeaf.style.zIndex = "10";
+
+        rightLeaf.classList.remove("turn");
+        rightLeaf.style.visibility = "hidden";
+
+        nextButton.style.display = "none";
+        nextButton.disabled = false;
+        nextButton.style.opacity = "1";
+
+        backButton.style.display = "none";
+        backButton.disabled = false;
+        backButton.style.opacity = "1";
+
+        orderStatus.textContent = "";
+        orderStatus.style.opacity = "1";
+
+        selectedItems = [];
+        lastReceiptData = null;
+        document.querySelectorAll(".menu-item.selected").forEach(el => {
+            el.classList.remove("selected");
+        });
+
+        document.querySelectorAll(".answer").forEach(input => {
+            input.value = "";
+            input.style.height = "36px";
+        });
+
+        document.querySelectorAll(".word").forEach(word => {
+            word.classList.remove("changed", "finished");
+        });
+
+        Object.values(delayTimers).forEach(timer => clearTimeout(timer));
+        delayTimers = {};
+
+        Object.values(wordTimers).forEach(timer => clearTimeout(timer));
+        wordTimers = {};
+
+        submitted = false;
+        turning = false;
+
+        welcome.style.display = "flex";
+
+        requestAnimationFrame(() => {
+            welcome.classList.remove("hidden");
+        });
+
+    }, 800);
+}
+</script>
+
+</body>
+</html>
